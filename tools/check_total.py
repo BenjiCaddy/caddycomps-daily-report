@@ -19,10 +19,13 @@ d = json.load(open(out.rstrip('/') + '/daily.json'))
 cw = d['week']; today = d['today']
 wbf = load_workbook(path)
 wbv = load_workbook(path, data_only=True)
-idx = None
+idx = None; plan_idx = None
 for i, ws in enumerate(wbv.worksheets):
     t = ws.title.upper(); m = re.search(r'WEEK\s*(\d+)', t)
-    if m and 'PLANNING' not in t and 'W' + m.group(1) == cw: idx = i
+    if m and 'W' + m.group(1) == cw:
+        if 'PLANNING' in t: plan_idx = i
+        else: idx = i
+if idx is None: idx = plan_idx   # the team sometimes enters the week's sales straight into its planning tab
 res = dict(week=cw, day=today, script_pct=round(d['today_ov'] * 100, 2), notes=[])
 if idx is None:
     res.update(ok=False, error=f'week tab {cw} not found'); print(json.dumps(res)); sys.exit(1)
