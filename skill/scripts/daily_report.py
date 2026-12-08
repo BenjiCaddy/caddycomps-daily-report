@@ -215,6 +215,30 @@ def main():
     sec('pricing',h2('Which prices and ticket counts are working')+f'<div style="display:flex;gap:32px;align-items:start">{card_("Working",GREEN,good,"Nothing stands out above average.")}{card_("Struggling",RED,bad,"Nothing stands out below average.")}</div>'+(f'<p style="font-size:26px;line-height:1.35">In line with average: {", ".join(flat)}.</p>' if flat else ''),
         f'Each price band and ticket count band is judged on how often its comps made 70% over the last 8 weeks, against the rate for all comps ({base*100:.0f}% of {len(h8)} comps). Working = 5+ points above that rate; struggling = 5+ points below; bands with fewer than 10 runs are left out. The best and weakest price and ticket mixes are added where they stand out. This week so far is shown as a check. Ticket feeders excluded. Based on past results, not forecasts.',
         footer=f'Last 8 weeks to {today} {dlab}: {len(h8)} comps, ticket feeders excluded. Made 70% = sold 70% or more of tickets.',pad='96px 128px 150px',gap=24)
+    # ---- slide 6 price points by category: best and weakest price + ticket count per product type, last 26 weeks
+    h26=[r for r in comb if r['tier']!='Ticket Feeder' and r['price']>0 and A.wkey(r['week'])>=cwk-25 and (r['week']!=cw or DI[r['day']]<=ti)]
+    def tb5(t): return 'under 1k' if t<1000 else '1k to 3k' if t<3000 else '3k to 6k' if t<6000 else '6k to 15k' if t<15000 else '15k+'
+    def plab(p): return f'{round(p*100)}p' if p<1 else f'£{p:.2f}'
+    cg=defaultdict(list)
+    for r in h26: cg[r['ptype']].append(r)
+    crow=[]
+    for c,v in sorted(cg.items(),key=lambda kv:-len(kv[1])):
+        if len(v)<20 or c=='Other': continue
+        cr=sum(r['pct']>=.7 for r in v)/len(v); mx=defaultdict(list)
+        for r in v: mx[(r['price'],tb5(r['tickets']))].append(r)
+        # rank on a rate pulled toward the category rate (10 runs' weight), so a big proven mix beats a small lucky one
+        st=[(sum(r['pct']>=.7 for r in x)/len(x),len(x),k,(sum(r['pct']>=.7 for r in x)+10*cr)/(len(x)+10)) for k,x in mx.items() if len(x)>=10]
+        bst=max([s for s in st if s[0]>=cr+.05],key=lambda s:s[3],default=None)
+        wst=min([s for s in st if s[0]<=cr-.05],key=lambda s:s[3],default=None)
+        crow.append((c,cr,len(v),bst,wst))
+        if len(crow)==10: break
+    def mtxt(s): return f'<b>{plab(s[2][0])}, {s[2][1]}</b> <span style="color:{MUTED}">{s[0]*100:.0f}% of {s[1]}</span>' if s else f'<span style="color:{MUTED}">Nothing stands out</span>'
+    GCAT='1.3fr 0.8fr 1.6fr 1.6fr'
+    chd=f'<div style="display:grid;grid-template-columns:{GCAT};gap:16px;padding:8px 14px;border-bottom:2px solid {DARK}">'+''.join(f'<p style="font-size:22px;font-weight:700;color:{MUTED}">{t}</p>' for t in ('Category','Made 70%','Best price and ticket count','Weakest'))+'</div>'
+    cbd=''.join(f'<div style="display:grid;grid-template-columns:{GCAT};gap:16px;align-items:center;padding:10px 14px;border-bottom:1px solid {LINE}"><p style="font-size:26px;font-weight:700">{c}</p><p style="font-size:24px">{cr*100:.0f}% <span style="color:{MUTED}">of {n}</span></p><p style="font-size:24px;color:{GREEN}">{mtxt(b)}</p><p style="font-size:24px;color:{RED}">{mtxt(w)}</p></div>' for c,cr,n,b,w in crow)
+    sec('categories',h2('Best price points by category')+f'<div style="display:flex;flex-direction:column">{chd}{cbd}</div>',
+        f'For each product type (top 10 by runs, ticket feeders excluded), comps from the last 26 weeks are grouped by exact ticket price and ticket count band. Best = the mix most reliably above that category (at least 5 points above, ranked so a mix with many runs beats a small lucky one); weakest = the same, below. Mixes need 10+ runs. Price and ticket count follow prize value, so this shows what has worked, not why.',
+        footer=f'Last 26 weeks to {today} {dlab}: {len(h26)} comps. Mixes with 10+ runs. Based on past results, not forecasts.',pad='96px 128px 150px',gap=20)
     # ---- slide 6 fatigue and replacements
     oi=lambda r:A.wkey(r['week'])*7+DI[r['day']]; o_today=A.wkey(cw)*7+ti
     fam=defaultdict(list)
@@ -338,7 +362,7 @@ def main():
     sec('ideas',h2('New comp ideas')+f'<div style="display:flex;flex-direction:column">{ih}{ib}</div>',
         f'Market notes are from UK retailer listings and golf press, checked {IDEAS.get("checked","")}; prices are retail and may change. Location-bound prizes (lessons, golf breaks, venue vouchers) are left out because we sell across the UK and Ireland. Our history = comps matching the idea, and how the closest product types perform. Sources: {srcs}',
         footer=f'Market notes checked {IDEAS.get("checked","")} (sources in speaker notes). History: our comps only. Not forecasts.',pad='96px 128px 150px',gap=20)
-    order=['cover','today','trends','alerts','pricing','fatigue','plan','ideas']
+    order=['cover','today','trends','alerts','pricing','categories','fatigue','plan','ideas']
     deck={"v":4,"createdOnFiles":{"v":1,"at":"2026-11-10T20:00:00Z"},"lists":"css","title":f"Daily Sales Review {today} {dlab}","order":order,
       "sections":{"intro":{"description":"Title","start":"cover"},"today":{"description":"Today vs last week","start":"today"},"trends":{"description":"Trends and alerts","start":"trends"},"fatigue":{"description":"Pricing, fatigue, upcoming plan changes and new ideas","start":"pricing"}},
       "faces":{"source-serif-4":{"family":"Source Serif 4","href":"https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@400;600;700&display=swap"},"inter":{"family":"Inter","href":"https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap"}},"designSystems":[]}
